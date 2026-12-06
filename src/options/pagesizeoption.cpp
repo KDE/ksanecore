@@ -64,10 +64,10 @@ PageSizeOption::PageSizeOption(BaseOption *optionTopLeftX,
         return;
     }
 
-    connect(optionTopLeftX, &BaseOption::valueChanged, this, &PageSizeOption::optionTopLeftXUpdated);
-    connect(optionTopLeftY, &BaseOption::valueChanged, this, &PageSizeOption::optionTopLeftYUpdated);
-    connect(optionBottomRightX, &BaseOption::valueChanged, this, &PageSizeOption::optionBottomRightXUpdated);
-    connect(optionBottomRightY, &BaseOption::valueChanged, this, &PageSizeOption::optionBottomRightYUpdated);
+    connect(optionTopLeftX, &BaseOption::valueChanged, this, &PageSizeOption::updatePageSize);
+    connect(optionTopLeftY, &BaseOption::valueChanged, this, &PageSizeOption::updatePageSize);
+    connect(optionBottomRightX, &BaseOption::valueChanged, this, &PageSizeOption::updatePageSize);
+    connect(optionBottomRightY, &BaseOption::valueChanged, this, &PageSizeOption::updatePageSize);
 
     m_optionTopLeftX = optionTopLeftX;
     m_optionTopLeftY = optionTopLeftY;
@@ -99,6 +99,9 @@ bool PageSizeOption::setValue(const QVariant &value)
 
         if (newValue == entry.name || newValue == entry.internalName) {
             if (i != 0) {
+                // We set the scan area ourselves to match the chosen page size,
+                // so suppress the geometry-driven detection for these updates.
+                m_blockAreaDetection = true;
                 if (m_optionPageWidth != nullptr && m_optionPageHeight != nullptr) {
                     m_optionPageWidth->setValue(entry.pageSize.width());
                     m_optionPageHeight->setValue(entry.pageSize.height());
@@ -107,10 +110,9 @@ bool PageSizeOption::setValue(const QVariant &value)
                 m_optionTopLeftY->setValue(0);
                 m_optionBottomRightX->setValue(entry.pageSize.width());
                 m_optionBottomRightY->setValue(entry.pageSize.height());
+                m_blockAreaDetection = false;
             }
 
-            // Set m_currentIndex after the m_option{Top,Bottom}{Left,Right}{X,Y}->setValue()
-            // calls, as those will reset m_currentIndex to 0
             m_currentIndex = i;
             Q_EMIT valueChanged(entry.name);
 
@@ -189,39 +191,36 @@ QString PageSizeOption::description() const
     return i18n("Select a predefined page size for the scanning area.");
 }
 
-void PageSizeOption::optionTopLeftXUpdated()
+void PageSizeOption::updatePageSize()
 {
-    if (m_currentIndex > 0 && m_currentIndex < m_availableSizes.size() && m_optionTopLeftX->value().toDouble() != 0) {
-        m_currentIndex = 0;
-        Q_EMIT valueChanged(QPageSize::name(QPageSize::Custom));
+    // Keep the page size selection in sync with the scan area geometry in both
+    // directions: a named size whose geometry no longer matches becomes "Custom",
+    // and a geometry that matches a predefined size again switches back to it.
+    // The second direction matters after a preview scan: the scan area is set to
+    // the full bed for the preview and restored afterwards, which previously left
+    // the selection stuck on "Custom".
+    if (m_blockAreaDetection) {
+        return;
     }
-}
 
-void PageSizeOption::optionTopLeftYUpdated()
-{
-    if (m_currentIndex > 0 && m_currentIndex < m_availableSizes.size() && m_optionTopLeftY->value().toDouble() != 0) {
-        m_currentIndex = 0;
-        Q_EMIT valueChanged(QPageSize::name(QPageSize::Custom));
+    int newIndex = 0;
+    // Predefined page sizes are always anchored at the top left corner.
+    if (m_optionTopLeftX->value().toDouble() == 0 && m_optionTopLeftY->value().toDouble() == 0) {
+        const double areaWidth = ensureMilliMeter(m_optionBottomRightX, m_optionBottomRightX->value().toDouble());
+        const double areaHeight = ensureMilliMeter(m_optionBottomRightY, m_optionBottomRightY->value().toDouble());
+        for (int i = 1; i < m_availableSizes.size(); ++i) {
+            const auto &entry = m_availableSizes.at(i);
+            if (qFuzzyCompare(areaWidth, entry.pageSize.width() + entry.wiggleRoom.width())
+                && qFuzzyCompare(areaHeight, entry.pageSize.height() + entry.wiggleRoom.height())) {
+                newIndex = i;
+                break;
+            }
+        }
     }
-}
 
-void PageSizeOption::optionBottomRightXUpdated()
-{
-    if (m_currentIndex > 0 && m_currentIndex < m_availableSizes.size()
-        && !qFuzzyCompare(ensureMilliMeter(m_optionBottomRightX, m_optionBottomRightX->value().toDouble()),
-                          (m_availableSizes.at(m_currentIndex).pageSize.width() + m_availableSizes.at(m_currentIndex).wiggleRoom.width()))) {
-        m_currentIndex = 0;
-        Q_EMIT valueChanged(QPageSize::name(QPageSize::Custom));
-    }
-}
-
-void PageSizeOption::optionBottomRightYUpdated()
-{
-    if (m_currentIndex > 0 && m_currentIndex < m_availableSizes.size()
-        && !qFuzzyCompare(ensureMilliMeter(m_optionBottomRightY, m_optionBottomRightY->value().toDouble()),
-                          (m_availableSizes.at(m_currentIndex).pageSize.height() + m_availableSizes.at(m_currentIndex).wiggleRoom.height()))) {
-        m_currentIndex = 0;
-        Q_EMIT valueChanged(QPageSize::name(QPageSize::Custom));
+    if (newIndex != m_currentIndex) {
+        m_currentIndex = newIndex;
+        Q_EMIT valueChanged(m_availableSizes.at(m_currentIndex).name);
     }
 }
 
@@ -250,29 +249,14 @@ void PageSizeOption::restoreOptions()
     computePageSizes();
     Q_EMIT optionReloaded();
 
+    m_blockAreaDetection = true;
     m_optionTopLeftX->setValue(m_previousCoordinates[0]);
     m_optionTopLeftY->setValue(m_previousCoordinates[1]);
     m_optionBottomRightX->setValue(m_previousCoordinates[2]);
     m_optionBottomRightY->setValue(m_previousCoordinates[3]);
+    m_blockAreaDetection = false;
 
-    int newIndex = 0;
-    if (m_optionTopLeftX->value().toDouble() == 0 && m_optionTopLeftY->value().toDouble() == 0) {
-        QSizeF currentSize = QSizeF(ensureMilliMeter(m_optionBottomRightX, m_optionBottomRightX->value().toDouble()),
-                                    ensureMilliMeter(m_optionBottomRightY, m_optionBottomRightY->value().toDouble()));
-
-        for (int i = 0; i < m_availableSizes.count(); i++) {
-            if (qFuzzyCompare(currentSize.height(), m_availableSizes.at(i).pageSize.height())
-                && qFuzzyCompare(currentSize.width(), m_availableSizes.at(i).pageSize.width())) {
-                newIndex = i;
-                break;
-            }
-        }
-    }
-
-    if (newIndex != m_currentIndex) {
-        m_currentIndex = newIndex;
-        Q_EMIT valueChanged(m_availableSizes.at(m_currentIndex).name);
-    }
+    updatePageSize();
 }
 
 void PageSizeOption::computePageSizes()

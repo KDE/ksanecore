@@ -50,10 +50,7 @@ public Q_SLOTS:
     void computePageSizes();
 
 private Q_SLOTS:
-    void optionTopLeftXUpdated();
-    void optionTopLeftYUpdated();
-    void optionBottomRightXUpdated();
-    void optionBottomRightYUpdated();
+    void updatePageSize();
 
 private:
     struct PageSizeProperties {
@@ -73,6 +70,7 @@ private:
     BaseOption *m_optionPageWidth;
     BaseOption *m_optionPageHeight;
     int m_currentIndex = -1;
+    bool m_blockAreaDetection = false;
     Option::OptionState m_state = Option::StateDisabled;
     QList<PageSizeProperties> m_availableSizes;
     double m_previousCoordinates[4];
