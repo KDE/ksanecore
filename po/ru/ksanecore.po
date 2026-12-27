@@ -7,8 +7,8 @@ msgstr ""
 "Project-Id-Version: ksanecore\n"
 "Report-Msgid-Bugs-To: https://bugs.kde.org\n"
 "POT-Creation-Date: 2026-04-07 00:42+0000\n"
-"PO-Revision-Date: 2022-10-03 12:17+0300\n"
-"Last-Translator: Olesya Gerasimenko <translation-team@basealt.ru>\n"
+"PO-Revision-Date: 2026-12-26 07:48+0200\n"
+"Last-Translator: Alexander Yavorsky <kekcuha@gmail.com>\n"
 "Language-Team: Basealt Translation Team\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
@@ -26,27 +26,25 @@ msgstr "Сканирование остановлено пользователе
 #: options/batchdelayoption.cpp:31
 #, kde-format
 msgid "Batch mode time delay"
-msgstr "Задержка во времени для пакетного сканирования"
+msgstr "Задержка в пакетном режиме"
 
 #: options/batchdelayoption.cpp:36
 #, kde-format
 msgid "Specify the time delay between each scan when batch mode is enabled."
-msgstr ""
-"Указать задержку во времени между каждым сканированием, когда пакетный режим "
-"включён."
+msgstr "Укажите задержку между сканированиями в пакетном режиме."
 
 #: options/batchmodeoption.cpp:31
 #, kde-format
 msgid "Batch mode with time delay"
-msgstr "Пакетное сканирование с задержкой во времени"
+msgstr "Пакетный режим с задержкой"
 
 #: options/batchmodeoption.cpp:36
 #, kde-format
 msgid ""
 "Enables batch mode scanning. Continues scanning after a delay until canceled."
 msgstr ""
-"Включить пакетное сканирование. Сканирование будет продолжаться после "
-"задержки во времени, пока не будет отменено."
+"Включить пакетное сканирование: оно будет повторяться с заданной задержкой, "
+"пока его не отменят."
 
 #: options/invertoption.cpp:58
 #, kde-format
@@ -66,7 +64,7 @@ msgstr "Размер области сканирования"
 #: options/pagesizeoption.cpp:189
 #, kde-format
 msgid "Select a predefined page size for the scanning area."
-msgstr "Выберите предустановленный размер страницы для области сканирования."
+msgstr "Выберите готовый размер страницы для области сканирования."
 
 #: options/pagesizeoption.cpp:329
 #, kde-format
